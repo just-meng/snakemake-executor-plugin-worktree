@@ -1,0 +1,3 @@
+Runs each job in a throwaway git worktree of its own, so that rules made of `datalad run` can run in parallel (`-j N`) in one DataLad dataset hierarchy.
+
+In a single checkout, parallel `datalad run`s break: their commits collide on git's index lock, and `datalad run` mistakes another job's commit for one its own command made, because HEAD moved while it ran. This executor runs every job through [`worktree exec`](https://github.com/just-meng/datalad-worktree). That gives the job nested worktrees of its own, checked out from HEAD, and fetches its commits back into the main checkout when it finishes.

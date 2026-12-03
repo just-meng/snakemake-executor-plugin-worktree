@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.1.0
+
+      - name: Check formatting
+        run: uv run ruff format --check src tests
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.1.0
+
+      - name: Check code
+        run: uv run ruff check src tests
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.1.0
+
+      - name: Check code
+        run: uv run pyrefly check src tests
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.1.0
+
+      # No coverage gate: the executor runs inside the Snakemake subprocess
+      # the tests start, which coverage does not follow, so it would read 0%.
+      - name: Run pytest
+        run: uv run pytest -v tests/test_plugin.py

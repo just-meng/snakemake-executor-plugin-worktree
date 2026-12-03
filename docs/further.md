@@ -27,4 +27,5 @@ Only creating, fetching and deleting worktrees take a lock, so the jobs themselv
 
 - **A job runs on the committed state (HEAD).** Uncommitted edits in the main checkout, the Snakefile included, don't reach the jobs, so a run record never describes code a job didn't see. Commit before you run.
 - One machine. The worktrees share the main repository's git dir and annex object store.
-- [datalad-worktree](https://github.com/just-meng/datalad-worktree), with `worktree exec`, in the same environment as Snakemake.
+- DataLad and git-annex on your `PATH`. [datalad-worktree](https://github.com/just-meng/datalad-worktree), which provides `worktree exec`, is installed with the plugin.
+- A failed job's worktree is kept and its path logged. Delete it with `uvx --from datalad-worktree worktree delete exec-<id>`.

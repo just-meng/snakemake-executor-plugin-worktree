@@ -1,16 +1,11 @@
 # snakemake-executor-plugin-worktree
 
-A [Snakemake](https://snakemake.readthedocs.io) executor that runs each job in a throwaway git worktree, so that `datalad run` rules can run in parallel in one [DataLad](https://www.datalad.org/) dataset hierarchy.
+Run `datalad run` rules in parallel: each Snakemake job gets its own git worktree. [How it works](docs/further.md).
 
 ```bash
+uv tool install snakemake --with snakemake-executor-plugin-worktree
+datalad save -m "..."            # jobs run on the last commit
 snakemake --executor worktree -j 8
 ```
 
-See [docs/intro.md](docs/intro.md) and [docs/further.md](docs/further.md), which the [Snakemake plugin catalog](https://snakemake.github.io/snakemake-plugin-catalog/) renders.
-
-## Development
-
-```bash
-uv run pytest tests/test_plugin.py
-uv run ruff check src tests
-```
+Needs DataLad and git-annex. A failed job's worktree is kept; remove it with `uvx --from datalad-worktree worktree delete exec-<id>`.

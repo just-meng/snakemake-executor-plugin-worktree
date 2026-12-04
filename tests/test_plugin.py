@@ -175,12 +175,17 @@ def test_jobs_run_in_parallel_worktrees(pipeline: Path, case: str):
     result, missing = run_watching_main(ds)
 
     assert result.returncode == 0, result.stderr
-    for i in range(1, N + 1):
-        out = ds / "results" / f"x{i}.out"
-        assert (
-            gzip.decompress(out.read_bytes())
-            == (ds / "inputs" / f"x{i}.bin").read_bytes()
-        )
+    stale = [
+        i
+        for i in range(1, N + 1)
+        if gzip.decompress((ds / "results" / f"x{i}.out").read_bytes())
+        != (ds / "inputs" / f"x{i}.bin").read_bytes()
+    ]
+    # A stale output comes with a successful run, so say which, and how the
+    # run went: Snakemake's log isn't shown otherwise.
+    assert stale == [], (
+        sh(ds, "git", "log", "--stat", "--format=%h %s", "-12") + result.stderr
+    )
     if case != "first run":
         assert missing == set()
     assert max_overlap(timeline) > 1

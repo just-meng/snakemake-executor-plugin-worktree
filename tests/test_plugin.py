@@ -74,14 +74,24 @@ def snakemake(ds: Path, *args: str) -> subprocess.CompletedProcess:
 
 
 def run_watching_main(ds: Path) -> tuple[subprocess.CompletedProcess, set[str]]:
-    """Run the workflow while recording any output that goes missing in main."""
+    """
+    Run the workflow while recording any output that goes missing in main.
+
+    Missing means at two polls in a row. A fetch replaces an output by
+    removing it and writing the new one, a gap a single poll catches now and
+    then; an output Snakemake deleted in main would stay gone for the whole
+    job.
+    """
     missing: set[str] = set()
     done = threading.Event()
 
     def watch():
+        gone = dict.fromkeys(range(1, N + 1), 0)
         while not done.is_set():
-            for i in range(1, N + 1):
-                if not os.path.lexists(ds / "results" / f"x{i}.out"):
+            for i in gone:
+                exists = os.path.lexists(ds / "results" / f"x{i}.out")
+                gone[i] = 0 if exists else gone[i] + 1
+                if gone[i] >= 2:
                     missing.add(f"x{i}.out")
             time.sleep(0.1)
 

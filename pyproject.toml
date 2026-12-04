@@ -1,5 +1,5 @@
 [project]
-dependencies = [ "snakemake-interface-executor-plugins>=9.4.0,<10", "datalad-worktree>=0.5.0",]
+dependencies = [ "snakemake-interface-executor-plugins>=9.4.0,<10", "datalad-worktree>=0.6.0",]
 description = "Snakemake executor that runs each job in a throwaway git worktree, for parallel datalad run"
 name = "snakemake-executor-plugin-worktree"
 readme = "README.md"

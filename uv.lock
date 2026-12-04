@@ -475,11 +475,11 @@ wheels = [
 
 [[package]]
 name = "datalad-worktree"
-version = "0.5.0"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/61/45/56a0546d2166689fd9b83e35d6380009d41f67aafefc7d57ad98f2a0d7be/datalad_worktree-0.5.0.tar.gz", hash = "sha256:e3d62c32bdc4cf6a59b2fa4c50242c9ab9f739c2188fde590d89ea39b5897698", size = 126776, upload-time = "2026-12-03T17:22:03.029Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/b3/5cafb5be500d2c157fbb950d1b9c4486fd67edabd3ea9d02d36f42fa3949/datalad_worktree-0.6.0.tar.gz", hash = "sha256:88f9e7aac5d265a9a4c4d85c585671093a47968eacd2e606a62c07d73f950b4d", size = 132680, upload-time = "2026-12-04T16:27:24.005Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/c0/1d6e0b4cc07f4d33c34bd00db095684075fd86f19a9a227b774e988b9e49/datalad_worktree-0.5.0-py3-none-any.whl", hash = "sha256:ca73b7cc6a9774b7ec479f66395c1cf21304c7c72d746e8310470c8eb03343f0", size = 52134, upload-time = "2026-12-03T17:22:01.989Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/96/b00903f34ebf09e1b9fa7f6ab99c163d5d97a12c230b2403cd491324c166/datalad_worktree-0.6.0-py3-none-any.whl", hash = "sha256:871c2880b2d0a02ed87cd515effdb29eb6cfe460bf75fb5d5a0f85272f41fe78", size = 54231, upload-time = "2026-12-04T16:27:22.484Z" },
 ]
 
 [[package]]
@@ -1982,7 +1982,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "datalad-worktree", specifier = ">=0.5.0" },
+    { name = "datalad-worktree", specifier = ">=0.6.0" },
     { name = "snakemake-interface-executor-plugins", specifier = ">=9.4.0,<10" },
 ]
 

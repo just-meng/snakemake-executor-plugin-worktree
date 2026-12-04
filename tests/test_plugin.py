@@ -204,6 +204,23 @@ def test_jobs_run_in_parallel_worktrees(pipeline: Path, case: str):
     assert "Nothing to be done" in snakemake(ds, "-n").stdout
 
 
+def test_a_failing_job_fails_the_workflow(pipeline: Path):
+    """
+    On a rerun, a job whose tool fails leaves the previous run's output in
+    main. Snakemake must still see the job fail, not accept that output.
+    """
+    ds = pipeline
+    result, _ = run_watching_main(ds)
+    assert result.returncode == 0, result.stderr
+    (ds / "code" / "proc.sh").write_text("#!/bin/bash\nexit 1\n")
+    write_inputs(ds)
+    save(ds, "failing tool")
+
+    result = snakemake(ds, "--executor", "worktree", "-j", str(N))
+
+    assert result.returncode != 0
+
+
 def test_jobs_read_the_committed_snakefile(pipeline: Path):
     """
     A job runs the rule as committed, not main's uncommitted edit of it,

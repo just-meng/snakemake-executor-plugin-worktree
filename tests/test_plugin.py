@@ -245,13 +245,13 @@ def test_jobs_read_the_committed_snakefile(pipeline: Path):
 
 
 @pytest.mark.parametrize(
-    ("user_mode", "seen"), [(None, "symlink"), ("hardlink", "hardlink")]
+    "user_mode", [None, "copy"]
 )
-def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode, seen):
+def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode):
     """
     A job runs with UV_LINK_MODE=symlink, so the environment uv builds in
-    its fresh worktree links to uv's cache instead of copying it; a mode the
-    user set wins.
+    its fresh worktree links to uv's cache instead of copying it, whatever
+    the user set for their own environments.
     """
     monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
     monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@t")
@@ -279,4 +279,4 @@ def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode,
     result = snakemake(ds, "--executor", "worktree", "-j", "1")
 
     assert result.returncode == 0, result.stderr
-    assert (ds / "seen.txt").read_text() == seen
+    assert (ds / "seen.txt").read_text() == "symlink"

@@ -46,7 +46,9 @@ common_settings = CommonSettings(
 # into it: measured 7 s for 400 MB and 36 s for a 4.2 GB suite2p environment,
 # per job. Symlinks into the cache take 0.3 s. A symlinked environment breaks
 # if the cache is cleaned meanwhile, which can't matter for one that lives as
-# long as the job.
+# long as the job. So this overrides the user's UV_LINK_MODE: it is chosen for
+# environments that last, often as `copy` just to silence uv's warning that
+# hardlinking failed, which is this very case.
 JOB_ENV = {"UV_LINK_MODE": "symlink"}
 
 
@@ -74,7 +76,7 @@ class Executor(RemoteExecutor):
                 self.format_job_exec(job),
             ],
             cwd=self.workflow.workdir_init,
-            env=JOB_ENV | os.environ,  # the user's own settings win
+            env=os.environ | JOB_ENV,
             start_new_session=True,  # so cancel_jobs can stop the whole job
         )
         self.report_job_submission(

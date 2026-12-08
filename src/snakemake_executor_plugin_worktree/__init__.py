@@ -40,6 +40,16 @@ common_settings = CommonSettings(
 )
 
 
+# A job's fresh worktree has no virtual environments, so a script run with
+# `uv run --project` builds its own, from the job's commit's uv.lock. With
+# uv's cache on another filesystem than the dataset, uv copies every package
+# into it: measured 7 s for 400 MB and 36 s for a 4.2 GB suite2p environment,
+# per job. Symlinks into the cache take 0.3 s. A symlinked environment breaks
+# if the cache is cleaned meanwhile, which can't matter for one that lives as
+# long as the job.
+JOB_ENV = {"UV_LINK_MODE": "symlink"}
+
+
 class Executor(RemoteExecutor):
     def __post_init__(self):
         # Relative, so the job reads the worktree's committed Snakefile, not
@@ -64,6 +74,7 @@ class Executor(RemoteExecutor):
                 self.format_job_exec(job),
             ],
             cwd=self.workflow.workdir_init,
+            env=JOB_ENV | os.environ,  # the user's own settings win
             start_new_session=True,  # so cancel_jobs can stop the whole job
         )
         self.report_job_submission(

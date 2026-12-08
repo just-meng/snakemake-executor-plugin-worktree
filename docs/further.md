@@ -23,6 +23,8 @@ Each job's own Snakemake process (`--mode remote`) runs inside the job's worktre
 
 Only creating, fetching and deleting worktrees take a lock, so the jobs themselves run in parallel. A failed job's worktree is kept in `.git/worktree-exec/` for inspection.
 
+A job's fresh worktree has no virtual environments, so a script run with `uv run --project` builds a fresh one for each job, from that commit's `uv.lock`. Jobs run with `UV_LINK_MODE=symlink`, unless you set it yourself, so uv links these environments to its cache instead of copying them: 0.3 s instead of 36 s for a 4.2 GB suite2p environment, when uv's cache is on another filesystem than the dataset.
+
 ### Requirements and caveats
 
 - **A job runs on the committed state (HEAD).** Uncommitted edits in the main checkout, the Snakefile included, don't reach the jobs, so a run record never describes code a job didn't see. Commit before you run.

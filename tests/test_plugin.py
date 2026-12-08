@@ -242,3 +242,41 @@ def test_jobs_read_the_committed_snakefile(pipeline: Path):
             gzip.decompress((ds / "results" / f"x{i}.out").read_bytes())
             == (ds / "inputs" / f"x{i}.bin").read_bytes()
         )
+
+
+@pytest.mark.parametrize(
+    ("user_mode", "seen"), [(None, "symlink"), ("hardlink", "hardlink")]
+)
+def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode, seen):
+    """
+    A job runs with UV_LINK_MODE=symlink, so the environment uv builds in
+    its fresh worktree links to uv's cache instead of copying it; a mode the
+    user set wins.
+    """
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "t")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "t@t")
+    monkeypatch.setenv("GIT_COMMITTER_NAME", "t")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "t@t")
+    if user_mode is None:
+        monkeypatch.delenv("UV_LINK_MODE", raising=False)
+    else:
+        monkeypatch.setenv("UV_LINK_MODE", user_mode)
+    ds = Path(
+        create(
+            str(tmp_path / "ds"), cfg_proc="text2git", result_renderer="disabled"
+        ).path
+    )
+    (ds / "code").mkdir()
+    (ds / "code" / "Snakefile").write_text(
+        "rule seen:\n"
+        '    output: "seen.txt"\n'
+        "    shell: \"datalad run --explicit -o {output} 'sh code/seen.sh {output}'\"\n"
+    )
+    (ds / "code" / "seen.sh").write_text('printf %s "$UV_LINK_MODE" > "$1"\n')
+    (ds / ".gitignore").write_text(".snakemake/\n")
+    save(ds, "workflow")
+
+    result = snakemake(ds, "--executor", "worktree", "-j", "1")
+
+    assert result.returncode == 0, result.stderr
+    assert (ds / "seen.txt").read_text() == seen

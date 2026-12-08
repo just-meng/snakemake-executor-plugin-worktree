@@ -17,15 +17,21 @@ byte-identical result arrives fresh through fetch's mtime copy.
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import time
+import uuid
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 from snakemake_interface_executor_plugins.executors.base import SubmittedJobInfo
 from snakemake_interface_executor_plugins.executors.remote import RemoteExecutor
 from snakemake_interface_executor_plugins.jobs import JobExecutorInterface
 from snakemake_interface_executor_plugins.settings import CommonSettings
+
+from snakemake_executor_plugin_worktree import uv_envs
 
 common_settings = CommonSettings(
     non_local_exec=True,
@@ -62,6 +68,43 @@ class Executor(RemoteExecutor):
         )
         # Local processes: no remote API to spare, so check every second.
         self.next_seconds_between_status_checks = 1
+        self.envs_root: Path | None = None
+        self.link_envs = ""
+        self._build_shared_envs(Path(self.workflow.workdir_init))
+
+    def _build_shared_envs(self, workdir: Path):
+        """Build each uv project's environment once; see uv_envs."""
+        root = None
+        try:
+            projects = uv_envs.uv_projects(workdir)
+            if not projects:
+                return
+            git_dir = subprocess.run(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                cwd=workdir, capture_output=True, text=True, check=True,
+            ).stdout.strip()
+            root = Path(git_dir) / "worktree-exec" / "envs" / uuid.uuid4().hex[:8]
+            start = time.monotonic()
+            envs = uv_envs.build(workdir, root, projects)
+        except subprocess.CalledProcessError as e:
+            self.logger.warning(
+                f"Not sharing uv environments between jobs; each job builds its "
+                f"own. {e}\n{e.stderr or ''}".rstrip()
+            )
+            if root is not None:
+                shutil.rmtree(root, ignore_errors=True)
+            return
+        self.envs_root = root
+        self.link_envs = uv_envs.link_command(envs)
+        self.logger.info(
+            f"Built the uv environments for {', '.join(projects)} in "
+            f"{time.monotonic() - start:.1f} s; jobs share them."
+        )
+
+    def shutdown(self):
+        super().shutdown()
+        if self.envs_root is not None:
+            shutil.rmtree(self.envs_root, ignore_errors=True)
 
     def run_job(self, job: JobExecutorInterface):
         process = subprocess.Popen(
@@ -73,7 +116,7 @@ class Executor(RemoteExecutor):
                 "--",
                 "sh",
                 "-c",
-                self.format_job_exec(job),
+                self.link_envs + self.format_job_exec(job),
             ],
             cwd=self.workflow.workdir_init,
             env=os.environ | JOB_ENV,

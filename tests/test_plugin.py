@@ -7,6 +7,7 @@ superdataset by plain `datalad run` rules.
 from __future__ import annotations
 
 import gzip
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +17,8 @@ from pathlib import Path
 
 import pytest
 from datalad.api import create
+
+from snakemake_executor_plugin_worktree.uv_envs import SharedEnv, link_command
 
 N = 4
 
@@ -280,3 +283,101 @@ def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode)
 
     assert result.returncode == 0, result.stderr
     assert (ds / "seen.txt").read_text() == "symlink"
+
+
+WHERE = """#!/usr/bin/env -S uv run --project code
+import json, os, sys
+import pkg
+env = os.path.realpath(os.path.join(sys.prefix, "pyvenv.cfg"))
+json.dump({"env": env, "X": pkg.X}, open(sys.argv[1], "w"))
+"""
+
+
+def test_jobs_share_one_uv_environment(tmp_path: Path, monkeypatch):
+    """
+    Each uv project a script's shebang names is built once per run, from the
+    committed code, and every job runs on it: an uncommitted edit reaches no
+    job, the run checkout is left as it was, and the environment is deleted
+    when the run ends. A plain `datalad run` refuses a dirty dataset, so the
+    jobs passing also shows that the linked .venv is ignored.
+    """
+    for var in ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME"):
+        monkeypatch.setenv(var, "t")
+    for var in ("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.setenv(var, "t@t")
+    for var in ("UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV", "UV_NO_SYNC"):
+        monkeypatch.delenv(var, raising=False)
+    ds = tmp_path / "ds"
+    create(str(ds), cfg_proc="text2git", result_renderer="disabled")
+    create(str(ds / "code"), dataset=str(ds), cfg_proc="text2git",
+           result_renderer="disabled")
+    code = ds / "code"
+    (code / "pyproject.toml").write_text(
+        '[build-system]\nrequires = ["setuptools>=61"]\n'
+        'build-backend = "setuptools.build_meta"\n'
+        '[project]\nname = "pkg"\nversion = "0.1"\ndependencies = []\n'
+    )
+    (code / "src" / "pkg").mkdir(parents=True)
+    init = code / "src" / "pkg" / "__init__.py"
+    init.write_text('X = "committed"\n')
+    (code / "where.py").write_text(WHERE)
+    (code / "where.py").chmod(0o755)
+    (code / "Snakefile").write_text(
+        'rule all:\n    input: "a.json", "b.json"\n'
+        'rule where:\n    output: "{x}.json"\n'
+        "    shell: \"datalad run -m where -o {output} './code/where.py {output}'\"\n"
+    )
+    (code / ".gitignore").write_text("*.egg-info/\n")
+    (ds / ".gitignore").write_text(".snakemake/\n")
+    sh(code, "uv", "lock", "-q")
+    save(ds, "workflow")
+    init.write_text('X = "edited"\n')
+    envs = Path(sh(ds, "git", "rev-parse", "--path-format=absolute",
+                   "--git-common-dir").strip()) / "worktree-exec" / "envs"
+
+    result = snakemake(ds, "--executor", "worktree", "-j", "2")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    seen = [json.loads((ds / f"{x}.json").read_text()) for x in "ab"]
+    assert [s["X"] for s in seen] == ["committed"] * 2
+    assert seen[0]["env"] == seen[1]["env"]
+    assert Path(seen[0]["env"]).is_relative_to(envs)
+    assert not any(envs.iterdir())
+    assert sh(code, "git", "status", "--porcelain") == " M src/pkg/__init__.py\n"
+
+
+@pytest.mark.parametrize("pooled", [False, True], ids=["fresh", "pooled"])
+@pytest.mark.parametrize("same_tree", [True, False], ids=["same", "changed"])
+def test_a_job_links_the_environment_only_for_its_tree(tmp_path: Path, same_tree,
+                                                        pooled):
+    """
+    A job links the shared environment, and turns off uv's sync, only if its
+    project is the tree the environment was built from. HEAD moves during a
+    run; a job whose project changed builds its own environment. exec reuses
+    worktrees, so a job may find the previous job's environment there.
+    """
+    repo = tmp_path / "job"
+    (repo / "code").mkdir(parents=True)
+    (repo / "code" / "f").write_text("built\n")
+    sh(repo, "git", "init", "-q")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "1")
+    tree = sh(repo, "git", "rev-parse", "HEAD:code").strip()
+    if not same_tree:
+        (repo / "code" / "f").write_text("changed\n")
+        sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t",
+           "commit", "-qam", "2")
+    env = tmp_path / "env"
+    (env / "bin").mkdir(parents=True)
+    link = link_command([SharedEnv("code", tree, env)])
+    if pooled:
+        (repo / "code" / ".venv" / "bin").mkdir(parents=True)
+        (repo / "code" / ".venv" / "bin" / "python").write_text("previous job's\n")
+
+    seen = sh(repo, "sh", "-c", link + 'echo "${UV_NO_SYNC:-}"').strip()
+
+    assert seen == ("1" if same_tree else "")
+    venv = repo / "code" / ".venv"
+    assert (venv / "bin").is_symlink() == same_tree
+    if same_tree:
+        assert (venv / ".gitignore").read_text() == "*\n"

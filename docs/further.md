@@ -23,7 +23,7 @@ Each job's own Snakemake process (`--mode remote`) runs inside the job's worktre
 
 Only creating, fetching and deleting worktrees take a lock, so the jobs themselves run in parallel. A failed job's worktree is kept in `.git/worktree-exec/` for inspection.
 
-A job's fresh worktree has no virtual environments, so a script run with `uv run --project` builds a fresh one for each job, from that commit's `uv.lock`. Jobs run with `UV_LINK_MODE=symlink`, whatever you set for your own environments, so uv links these environments to its cache instead of copying them: 0.3 s instead of 36 s for a 4.2 GB suite2p environment, when uv's cache is on another filesystem than the dataset.
+A job's fresh worktree has no virtual environments. So before any job starts, the run builds the environment of each uv project that a script's shebang names (`#!/usr/bin/env -S uv run --project code`) once, from the committed code, and links it into every job's worktree as `<project>/.venv`. Every job then runs on the same environment, Python included, and none builds its own. It is deleted when the run ends. The local packages are installed non-editable, so an edit in your checkout reaches no job, and jobs run with `UV_NO_SYNC=1`, so none of them changes the environment the others use. A job whose project differs from the one built, because a commit changed it during the run, builds its own environment instead. Environments are linked to uv's cache (`UV_LINK_MODE=symlink`, whatever you set for your own environments), not copied into it. If an environment can't be built, the run says why, and each job builds its own.
 
 ### Requirements and caveats
 

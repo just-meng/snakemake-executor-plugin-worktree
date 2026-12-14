@@ -17,6 +17,7 @@ byte-identical result arrives fresh through fetch's mtime copy.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -106,6 +107,18 @@ class Executor(RemoteExecutor):
         if self.envs_root is not None:
             shutil.rmtree(self.envs_root, ignore_errors=True)
 
+    def job_command(self, job: JobExecutorInterface) -> str:
+        """
+        The job's Snakemake command, coloured like the main run. Snakemake
+        spawns every job with --nocolor, made for cluster jobs that log to
+        files; these share the main run's terminal. Without the flag the job
+        colours only a terminal, so a log redirected to a file stays plain.
+        """
+        command = self.format_job_exec(job)
+        if getattr(self.workflow.output_settings, "nocolor", True):
+            return command
+        return re.sub(r"(?<!\S)--nocolor(?!\S)", "", command)
+
     def run_job(self, job: JobExecutorInterface):
         process = subprocess.Popen(
             [
@@ -116,7 +129,7 @@ class Executor(RemoteExecutor):
                 "--",
                 "sh",
                 "-c",
-                self.link_envs + self.format_job_exec(job),
+                self.link_envs + self.job_command(job),
             ],
             cwd=self.workflow.workdir_init,
             env=os.environ | JOB_ENV,

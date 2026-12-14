@@ -247,6 +247,59 @@ def test_jobs_read_the_committed_snakefile(pipeline: Path):
         )
 
 
+def run_in_terminal(ds: Path, *args: str) -> str:
+    """Run Snakemake with a pseudo-terminal as its stdout and stderr; return what it wrote."""
+    import pty
+
+    main, child = pty.openpty()
+    process = subprocess.Popen(
+        [sys.executable, "-m", "snakemake", "-s", "code/Snakefile", *args],
+        cwd=ds, stdout=child, stderr=child,
+    )
+    os.close(child)
+    out = b""
+    while True:
+        try:
+            chunk = os.read(main, 65536)
+        except OSError:  # the terminal closes once Snakemake exits
+            break
+        if not chunk:
+            break
+        out += chunk
+    os.close(main)
+    assert process.wait() == 0, out.decode(errors="replace")
+    return out.decode(errors="replace")
+
+
+@pytest.mark.parametrize(
+    "terminal, flags, coloured",
+    [
+        (True, [], True),
+        (True, ["--nocolor"], False),
+        (False, [], False),
+    ],
+    ids=["terminal", "terminal, --nocolor", "piped"],
+)
+def test_jobs_colour_their_output_like_the_main_run(pipeline: Path, terminal, flags, coloured):
+    """
+    A job's own Snakemake output is coloured when the main run's is: in a
+    terminal, unless the run has --nocolor. A log piped to a file stays plain.
+    """
+    args = ["--executor", "worktree", "-j", str(N), *flags]
+    if terminal:
+        out = run_in_terminal(pipeline, *args)
+    else:
+        result = snakemake(pipeline, *args)
+        assert result.returncode == 0, result.stderr
+        out = result.stdout + result.stderr
+
+    # Job ids restart at 0 in each job's own Snakemake, where 0 is the rule
+    # itself; in the main run, 0 is `all`. So this line is the job's.
+    finished = "Finished jobid: 0 (Rule: proc)"
+    assert finished in out
+    assert (finished + "\x1b[0m" in out) == coloured
+
+
 @pytest.mark.parametrize(
     "user_mode", [None, "copy"]
 )

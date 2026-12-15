@@ -51,7 +51,11 @@ class SharedEnv:
 
 def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True,
+        ["git", *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
 
 
@@ -89,11 +93,19 @@ def build(workdir: Path, root: Path, projects: list[str]) -> list[SharedEnv]:
             _git(top, "archive", "-o", f"{tmp}/head.tar", "HEAD")
             subprocess.run(["tar", "-xf", "head.tar"], cwd=tmp, check=True)
             subprocess.run(
-                ["uv", "sync", "--frozen", "--no-editable",
-                 "--project", str(Path(tmp) / within)],
-                env=os.environ | {"UV_PROJECT_ENVIRONMENT": str(env),
-                                  "UV_LINK_MODE": "symlink"},
-                capture_output=True, text=True, check=True,
+                [
+                    "uv",
+                    "sync",
+                    "--frozen",
+                    "--no-editable",
+                    "--project",
+                    str(Path(tmp) / within),
+                ],
+                env=os.environ
+                | {"UV_PROJECT_ENVIRONMENT": str(env), "UV_LINK_MODE": "symlink"},
+                capture_output=True,
+                text=True,
+                check=True,
             )
         envs.append(SharedEnv(project, _git(source, "rev-parse", "HEAD:./"), env))
     return envs
@@ -117,7 +129,11 @@ def link_command(envs: list[SharedEnv]) -> str:
     links = []
     for e in envs:
         venv = shlex.quote(f"{e.project}/.venv")
-        links.append(f"rm -rf {venv} && mkdir {venv} && echo '*' > {venv}/.gitignore"
-                     f" && ln -s {shlex.quote(str(e.path))}/* {venv}/")
-    return (f"if {' && '.join(checks)}; then {' && '.join(links)} || exit 1;"
-            " export UV_NO_SYNC=1; fi; ")
+        links.append(
+            f"rm -rf {venv} && mkdir {venv} && echo '*' > {venv}/.gitignore"
+            f" && ln -s {shlex.quote(str(e.path))}/* {venv}/"
+        )
+    return (
+        f"if {' && '.join(checks)}; then {' && '.join(links)} || exit 1;"
+        " export UV_NO_SYNC=1; fi; "
+    )

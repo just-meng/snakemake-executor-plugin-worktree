@@ -82,7 +82,10 @@ class Executor(RemoteExecutor):
                 return
             git_dir = subprocess.run(
                 ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                cwd=workdir, capture_output=True, text=True, check=True,
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+                check=True,
             ).stdout.strip()
             root = Path(git_dir) / "worktree-exec" / "envs" / uuid.uuid4().hex[:8]
             start = time.monotonic()

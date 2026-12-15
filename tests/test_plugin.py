@@ -254,7 +254,9 @@ def run_in_terminal(ds: Path, *args: str) -> str:
     main, child = pty.openpty()
     process = subprocess.Popen(
         [sys.executable, "-m", "snakemake", "-s", "code/Snakefile", *args],
-        cwd=ds, stdout=child, stderr=child,
+        cwd=ds,
+        stdout=child,
+        stderr=child,
     )
     os.close(child)
     out = b""
@@ -280,7 +282,9 @@ def run_in_terminal(ds: Path, *args: str) -> str:
     ],
     ids=["terminal", "terminal, --nocolor", "piped"],
 )
-def test_jobs_colour_their_output_like_the_main_run(pipeline: Path, terminal, flags, coloured):
+def test_jobs_colour_their_output_like_the_main_run(
+    pipeline: Path, terminal, flags, coloured
+):
     """
     A job's own Snakemake output is coloured when the main run's is: in a
     terminal, unless the run has --nocolor. A log piped to a file stays plain.
@@ -300,9 +304,7 @@ def test_jobs_colour_their_output_like_the_main_run(pipeline: Path, terminal, fl
     assert (finished + "\x1b[0m" in out) == coloured
 
 
-@pytest.mark.parametrize(
-    "user_mode", [None, "copy"]
-)
+@pytest.mark.parametrize("user_mode", [None, "copy"])
 def test_jobs_link_their_uv_environments(tmp_path: Path, monkeypatch, user_mode):
     """
     A job runs with UV_LINK_MODE=symlink, so the environment uv builds in
@@ -362,8 +364,12 @@ def test_jobs_share_one_uv_environment(tmp_path: Path, monkeypatch):
         monkeypatch.delenv(var, raising=False)
     ds = tmp_path / "ds"
     create(str(ds), cfg_proc="text2git", result_renderer="disabled")
-    create(str(ds / "code"), dataset=str(ds), cfg_proc="text2git",
-           result_renderer="disabled")
+    create(
+        str(ds / "code"),
+        dataset=str(ds),
+        cfg_proc="text2git",
+        result_renderer="disabled",
+    )
     code = ds / "code"
     (code / "pyproject.toml").write_text(
         '[build-system]\nrequires = ["setuptools>=61"]\n'
@@ -385,8 +391,15 @@ def test_jobs_share_one_uv_environment(tmp_path: Path, monkeypatch):
     sh(code, "uv", "lock", "-q")
     save(ds, "workflow")
     init.write_text('X = "edited"\n')
-    envs = Path(sh(ds, "git", "rev-parse", "--path-format=absolute",
-                   "--git-common-dir").strip()) / "worktree-exec" / "envs"
+    envs = (
+        Path(
+            sh(
+                ds, "git", "rev-parse", "--path-format=absolute", "--git-common-dir"
+            ).strip()
+        )
+        / "worktree-exec"
+        / "envs"
+    )
 
     result = snakemake(ds, "--executor", "worktree", "-j", "2")
 
@@ -401,8 +414,9 @@ def test_jobs_share_one_uv_environment(tmp_path: Path, monkeypatch):
 
 @pytest.mark.parametrize("pooled", [False, True], ids=["fresh", "pooled"])
 @pytest.mark.parametrize("same_tree", [True, False], ids=["same", "changed"])
-def test_a_job_links_the_environment_only_for_its_tree(tmp_path: Path, same_tree,
-                                                        pooled):
+def test_a_job_links_the_environment_only_for_its_tree(
+    tmp_path: Path, same_tree, pooled
+):
     """
     A job links the shared environment, and turns off uv's sync, only if its
     project is the tree the environment was built from. HEAD moves during a
@@ -418,8 +432,17 @@ def test_a_job_links_the_environment_only_for_its_tree(tmp_path: Path, same_tree
     tree = sh(repo, "git", "rev-parse", "HEAD:code").strip()
     if not same_tree:
         (repo / "code" / "f").write_text("changed\n")
-        sh(repo, "git", "-c", "user.name=t", "-c", "user.email=t@t",
-           "commit", "-qam", "2")
+        sh(
+            repo,
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-qam",
+            "2",
+        )
     env = tmp_path / "env"
     (env / "bin").mkdir(parents=True)
     link = link_command([SharedEnv("code", tree, env)])

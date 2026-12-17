@@ -71,6 +71,7 @@ class Executor(RemoteExecutor):
         self.next_seconds_between_status_checks = 1
         self.envs_root: Path | None = None
         self.link_envs = ""
+        self.failed_jobs = 0
         self._build_shared_envs(Path(self.workflow.workdir_init))
 
     def _build_shared_envs(self, workdir: Path):
@@ -109,6 +110,37 @@ class Executor(RemoteExecutor):
         super().shutdown()
         if self.envs_root is not None:
             shutil.rmtree(self.envs_root, ignore_errors=True)
+        self._delete_pool()
+
+    def _delete_pool(self):
+        """
+        Delete the worktrees `worktree exec` pooled for this run's jobs, so
+        none is left once the run ends. `delete --exec` would delete a failed
+        job's worktree too, so after a failure the run keeps them all. It
+        skips worktrees whose job still runs, another run's included.
+        """
+        if self.failed_jobs:
+            self.logger.info(
+                f"Kept the jobs' worktrees in .git/worktree-exec/, since "
+                f"{self.failed_jobs} job(s) failed. Delete them with "
+                f"`worktree delete --exec`."
+            )
+            return
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "datalad_worktree", "delete", "--exec"],
+                cwd=self.workflow.workdir_init,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError as e:
+            reason = str(e)
+        else:
+            if result.returncode == 0:
+                return
+            reason = (result.stderr or result.stdout).strip()
+        self.logger.warning(f"Could not delete the jobs' worktrees: {reason}")
 
     def job_command(self, job: JobExecutorInterface) -> str:
         """
@@ -157,6 +189,7 @@ class Executor(RemoteExecutor):
             elif code == 0:
                 self.report_job_success(job_info)
             else:
+                self.failed_jobs += 1
                 self.report_job_error(job_info, msg=f"worktree exec exited {code}")
 
     def cancel_jobs(self, active_jobs: list[SubmittedJobInfo]):

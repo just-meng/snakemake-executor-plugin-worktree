@@ -1,10 +1,10 @@
 [project]
-dependencies = [ "snakemake-interface-executor-plugins>=9.4.0,<10", "datalad-worktree>=0.6.0",]
+dependencies = [ "snakemake-interface-executor-plugins>=9.4.0,<10", "datalad-worktree>=0.7.0",]
 description = "Snakemake executor that runs each job in a throwaway git worktree, for parallel datalad run"
 name = "snakemake-executor-plugin-worktree"
 readme = "README.md"
 requires-python = ">=3.11,<4.0"
-version = "0.2.0"
+version = "0.3.0"
 [[project.authors]]
 name = "Jiameng Wu"
 email = "jiameng.wu@gmail.com"

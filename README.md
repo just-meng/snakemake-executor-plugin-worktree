@@ -38,10 +38,10 @@ datalad save -m "..."
 snakemake --executor worktree -j 8
 ```
 
-If a job fails, its worktree is kept for inspection and its path is logged. Remove it with:
+Jobs reuse a pool of worktrees, which is deleted when the run ends. If a job fails, the run keeps the pool, so the failed job's worktree stays for inspection and its path is logged. Delete them with:
 
 ```bash
-uvx --from datalad-worktree worktree delete exec-<id>
+uvx --from datalad-worktree worktree delete --exec
 ```
 
 ## Limits

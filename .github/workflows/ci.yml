@@ -5,6 +5,11 @@ on:
     branches:
       - main
   pull_request:
+  # Weekly, so a new release of a dependency (datalad-worktree, snakemake)
+  # that breaks the plugin turns CI red without a push here.
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 jobs:
   format:
@@ -53,5 +58,21 @@ jobs:
 
       # No coverage gate: the executor runs inside the Snakemake subprocess
       # the tests start, which coverage does not follow, so it would read 0%.
+      - name: Run pytest
+        run: uv run pytest -v tests/test_plugin.py
+
+  # The test job runs what uv.lock pins; users install the newest versions
+  # pyproject allows. This one tests those, so the two can't drift apart.
+  test-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.1.0
+
+      - name: Resolve the newest allowed versions
+        run: uv lock --upgrade && uv tree --depth 1
+
       - name: Run pytest
         run: uv run pytest -v tests/test_plugin.py

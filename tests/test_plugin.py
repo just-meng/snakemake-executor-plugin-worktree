@@ -211,10 +211,13 @@ def test_a_failing_job_fails_the_workflow(pipeline: Path):
     """
     On a rerun, a job whose tool fails leaves the previous run's output in
     main. Snakemake must still see the job fail, not accept that output.
+    A run deletes its jobs' worktrees when it ends, unless a job failed:
+    then they stay for inspection.
     """
     ds = pipeline
     result, _ = run_watching_main(ds)
     assert result.returncode == 0, result.stderr
+    assert "worktree-exec" not in sh(ds, "git", "worktree", "list")
     (ds / "code" / "proc.sh").write_text("#!/bin/bash\nexit 1\n")
     write_inputs(ds)
     save(ds, "failing tool")
@@ -222,6 +225,8 @@ def test_a_failing_job_fails_the_workflow(pipeline: Path):
     result = snakemake(ds, "--executor", "worktree", "-j", str(N))
 
     assert result.returncode != 0
+    kept = sh(ds, "git", "worktree", "list").count("worktree-exec/pool-")
+    assert kept > 0, result.stderr
 
 
 def test_jobs_read_the_committed_snakefile(pipeline: Path):

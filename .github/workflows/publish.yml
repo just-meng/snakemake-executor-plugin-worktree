@@ -10,6 +10,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.1.0
+      # A release whose tag is not the version in pyproject.toml publishes the
+      # wrong code: v0.3.0 of the plugin was once made from main at 0.2.0.
+      - name: Check the tag matches the version
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::release tag $GITHUB_REF_NAME does not match pyproject.toml version $version"
+            exit 1
+          fi
       - name: Build package
         run: uv build
       - uses: actions/upload-artifact@v7
